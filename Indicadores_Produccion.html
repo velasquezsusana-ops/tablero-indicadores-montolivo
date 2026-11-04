@@ -215,6 +215,7 @@ main{padding:2rem;max-width:1700px;margin:0 auto;}
     </div>
     <button type="button" class="btn-connect" id="prod-btn-connect" title="Conecta la carpeta de Dropbox con los 9 Excel para leer datos en vivo">🔗 Conectar carpeta en vivo</button>
     <button type="button" class="btn-connect" id="prod-btn-refresh" disabled>↻ Actualizar ahora</button>
+    <button type="button" class="btn-connect" id="prod-btn-publicar" title="Sube los datos de este navegador para que cualquiera que abra el link los vea">📤 Publicar para todos</button>
   </div>
 </header><nav class="tab-nav"><button class="tab-btn active" id="tab-btn-rend" onclick="switchTab('rend')">Rendimiento OP</button><button class="tab-btn" id="tab-btn-cost" onclick="switchTab('cost')">Costos OP</button><button class="tab-btn" id="tab-btn-cumpl" onclick="switchTab('cumpl')">Cumplimiento OP</button><button class="tab-btn" id="tab-btn-devol" onclick="switchTab('devol')">Devoluciones</button><button class="tab-btn" id="tab-btn-compop" onclick="switchTab('compop')">Comparativo OP</button><button class="tab-btn" id="tab-btn-compens" onclick="switchTab('compens')">Comparativo Ensambles</button><button class="tab-btn" id="tab-btn-escenarios" onclick="switchTab('escenarios')">Escenarios de Ahorro</button><button class="tab-btn" id="tab-btn-porc" onclick="switchTab('porc')">Porcionado</button><button class="tab-btn" id="tab-btn-envios" onclick="switchTab('envios')">Envios a PDV vs Pedidos</button><button class="tab-btn" id="tab-btn-novedades" onclick="switchTab('novedades')">Novedades de Calidad</button><button class="tab-btn" id="tab-btn-update" onclick="switchTab('update')">Actualizar datos</button></nav>
 
@@ -2393,7 +2394,7 @@ var ES_MANUAL=JSON.parse(JSON.stringify(ES_MANUAL_DEFAULTS));
     }
   }catch(e){}
 })();
-function esSaveManual(){try{localStorage.setItem(ES_STORE_KEY,JSON.stringify(ES_MANUAL));}catch(e){}}
+function esSaveManual(){try{localStorage.setItem(ES_STORE_KEY,JSON.stringify(ES_MANUAL));localStorage.setItem("prodLocalTs",String(Date.now()));}catch(e){}if(window.prodProgramarPublicacion)window.prodProgramarPublicacion();}
 function esGet(cat,anio,mes){
   var k=esKey(anio,mes);
   var v=ES_MANUAL[cat]?ES_MANUAL[cat][k]:undefined;
@@ -5207,7 +5208,9 @@ window.updPublish=function(){
   }
 
   if(toSave["updOverride_ENVIOS_PATCH"]){ try{ localStorage.removeItem("updOverride_ENVIOS_DATA"); }catch(e){} } // override completo antiguo
+  try{ localStorage.setItem("prodLocalTs",String(Date.now())); }catch(e){}
   sessionStorage.setItem("updJustPublished","1");
+  sessionStorage.setItem("prodPublicarTrasRecarga","1"); // tras recargar, sube estos datos para todos (prodPublicarParaTodos)
   location.reload();
 };
 
@@ -5429,11 +5432,136 @@ async function prodRestoreFolder(){
   } catch (err) { /* carpeta movida/borrada u otro handle invalido: se ignora */ }
 }
 
+// ===================== PUBLICAR PARA TODOS (Produccion) =====================
+// Igual que en el tablero de Compras: lo que se actualiza en este navegador ("Actualizar datos",
+// "Conectar carpeta en vivo" o los datos manuales de Escenarios de Ahorro) se sube a Vercel
+// (api/publicar -> Vercel Blob) y cualquiera que abra el link lo descarga solo al entrar (api/datos).
+// Para publicar se pide la clave PUBLICAR_CLAVE del proyecto en Vercel (queda guardada en el navegador).
+// Fecha de los datos incrustados en este HTML: una publicación más vieja no los reemplaza.
+// Al volver a incrustar datos nuevos en el HTML, actualizar esta fecha.
+var PROD_INCRUSTADO_EL = Date.parse("2026-10-26T00:00:00-05:00");
+var PROD_COMPARTIDO_PARTE = 3670016; // 3,5 MB por petición (Vercel admite hasta 4,5 MB)
+var __prodSubiendo = false, __prodTimerPublicar = null;
+function prodLsNum(k){ try{ return Number(localStorage.getItem(k)) || 0; }catch(e){ return 0; } }
+function prodLsSet(k, v){ try{ localStorage.setItem(k, String(v)); }catch(e){} }
+function prodClaveGuardada(){ try{ return localStorage.getItem("prodClavePublicar") || ""; }catch(e){ return ""; } }
+// Lo que se comparte: los datos actualizados de cada Excel y los datos manuales de Escenarios de Ahorro.
+function prodEsCompartible(k){ return k.indexOf("updOverride_") === 0 || k.indexOf("updPublished") === 0 || k === UPD_ES_STORE_KEY; }
+async function prodGzip(txt){
+  return new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+}
+async function prodGunzip(partes){
+  return await new Response(new Blob(partes).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+function prodInfoPublicado(fechaIso){
+  var btn = document.getElementById("prod-btn-publicar");
+  if (btn) btn.title = "Publicado para todos: " + new Date(fechaIso).toLocaleString("es-CO") + ". Pulsa para volver a publicar los datos de este navegador.";
+}
+function prodArmarPaquete(){
+  var ls = {};
+  for (var i = 0; i < localStorage.length; i++){
+    var k = localStorage.key(i);
+    if (!prodEsCompartible(k)) continue;
+    var raw = localStorage.getItem(k);
+    var v = updStoreGet(k);
+    if (v != null) ls[k] = { lz: raw.indexOf("LZ1:") === 0, v: v };
+  }
+  return { v: 1, publicadoEl: new Date().toISOString(), ls: ls };
+}
+
+async function prodPublicarParaTodos(auto){
+  if (__prodSubiendo) return;
+  if (location.protocol === "file:"){ if (!auto) alert("Para publicar, abre el tablero desde el link (no desde el archivo descargado)."); return; }
+  var clave = prodClaveGuardada();
+  if (!clave){
+    if (auto){ updShowToast("Datos actualizados solo en este navegador. Pulsa \"📤 Publicar para todos\" para que los vea todo el equipo.", "#B45309"); return; }
+    clave = (prompt("Clave de publicación (la primera vez; queda guardada en este navegador):") || "").trim();
+    if (!clave) return;
+  }
+  __prodSubiendo = true;
+  var btn = document.getElementById("prod-btn-publicar");
+  var btnTxt = btn ? btn.textContent : "";
+  if (btn){ btn.disabled = true; btn.textContent = "📤 Publicando…"; }
+  try {
+    var bytes = await prodGzip(JSON.stringify(prodArmarPaquete()));
+    var id = Date.now(), total = Math.max(1, Math.ceil(bytes.length / PROD_COMPARTIDO_PARTE));
+    for (var i = 0; i < total; i++){
+      var r = await fetch("/api/publicar?id=" + id + "&parte=" + i + "&total=" + total, {
+        method: "POST",
+        headers: { "x-clave": clave, "Content-Type": "application/octet-stream" },
+        body: bytes.slice(i * PROD_COMPARTIDO_PARTE, (i + 1) * PROD_COMPARTIDO_PARTE)
+      });
+      if (!r.ok){
+        var msg = "error " + r.status;
+        try { msg = (await r.json()).error || msg; } catch (e) {}
+        if (r.status === 401){ try { localStorage.removeItem("prodClavePublicar"); } catch (e) {} }
+        throw new Error(msg);
+      }
+    }
+    prodLsSet("prodClavePublicar", clave);
+    prodLsSet("prodCompartidoId", id);
+    prodInfoPublicado(new Date().toISOString());
+    updShowToast("✓ Publicado para todos: quien abra el link ya ve estos datos.");
+  } catch (err) {
+    updShowToast("⚠ No se pudo publicar para todos: " + err.message + ". Los datos siguen actualizados en este navegador.", "#B91C1C");
+  } finally {
+    __prodSubiendo = false;
+    if (btn){ btn.disabled = false; btn.textContent = btnTxt; }
+  }
+}
+// Cambios manuales (Escenarios de Ahorro): se publican solos unos segundos después de la última edición.
+window.prodProgramarPublicacion = function(){
+  if (!prodClaveGuardada()) return;
+  clearTimeout(__prodTimerPublicar);
+  __prodTimerPublicar = setTimeout(function(){ prodPublicarParaTodos(true); }, 5000);
+};
+
+// Al abrir la página: si hay una publicación más nueva que lo que tiene este navegador (y que los datos
+// incrustados en el HTML), la descarga, la guarda como si se hubiera actualizado aquí y recarga una vez.
+async function prodCargarCompartido(){
+  if (location.protocol === "file:") return;
+  try {
+    var r = await fetch("/api/datos", { cache: "no-store" });
+    if (!r.ok) return;
+    var info = await r.json();
+    if (!info || !info.id) return;
+    prodInfoPublicado(info.publicadoEl);
+    if (info.id <= Math.max(PROD_INCRUSTADO_EL, prodLsNum("prodCompartidoId"), prodLsNum("prodLocalTs"))) return;
+    prodOverlay("Descargando los datos más recientes del tablero…");
+    var partes = [];
+    for (var i = 0; i < info.total; i++){
+      var p = await fetch("/api/datos?id=" + info.id + "&parte=" + i);
+      if (!p.ok) throw new Error("parte " + (i + 1) + " de " + info.total + " (" + p.status + ")");
+      partes.push(new Uint8Array(await p.arrayBuffer()));
+    }
+    var pk = JSON.parse(await prodGunzip(partes));
+    if (info.id <= prodLsNum("prodLocalTs") || __prodSubiendo){ prodOverlay(null); return; } // se actualizó aquí mientras tanto
+    var viejas = [];
+    for (var j = 0; j < localStorage.length; j++){ var k = localStorage.key(j); if (prodEsCompartible(k)) viejas.push(k); }
+    viejas.forEach(function(k){ try { localStorage.removeItem(k); } catch (e) {} });
+    var fallas = [];
+    Object.keys(pk.ls || {}).forEach(function(k){
+      var e = pk.ls[k];
+      try { localStorage.setItem(k, e.lz ? updStoreCompress(e.v) : e.v); } catch (err) { fallas.push(k); }
+    });
+    prodLsSet("prodCompartidoId", info.id);
+    if (fallas.length) console.warn("No cupieron en este navegador:", fallas);
+    location.reload();
+  } catch (err) { prodOverlay(null); console.warn("No se pudieron cargar los datos publicados:", err); }
+}
+
 document.addEventListener("DOMContentLoaded",function(){
   updRenderGrid();
   updShowPublishedToastIfNeeded();
   var pbc = document.getElementById("prod-btn-connect"); if (pbc) pbc.addEventListener("click", prodConnect);
   var pbr = document.getElementById("prod-btn-refresh"); if (pbr) pbr.addEventListener("click", prodRefreshNow);
+  var pbp = document.getElementById("prod-btn-publicar"); if (pbp) pbp.addEventListener("click", function(){ prodPublicarParaTodos(false); });
+  if (sessionStorage.getItem("prodPublicarTrasRecarga")){
+    sessionStorage.removeItem("prodPublicarTrasRecarga");
+    prodPublicarParaTodos(true);
+  } else {
+    prodCargarCompartido();
+  }
   prodRestoreFolder();
 });
 
