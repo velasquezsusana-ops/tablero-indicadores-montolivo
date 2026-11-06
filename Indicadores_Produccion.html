@@ -4727,7 +4727,8 @@ function updParsePicking(wb){
     var rows=updSheetRows(wb.Sheets[wb.SheetNames[s]]);
     for(var h=0;h<Math.min(25,rows.length);h++){
       var normed=(rows[h]||[]).map(updNorm);
-      if(normed.indexOf("nro documento")!==-1&&normed.indexOf("cant. pendiente")!==-1) return updParsePedidosSiesa(rows,h);
+      // formato Siesa: con "Nro documento" o, si no viene, con "Bodega entrada" (PV108, CDP97...)
+      if(normed.indexOf("cant. pendiente")!==-1&&(normed.indexOf("nro documento")!==-1||normed.indexOf("bodega entrada")!==-1)) return updParsePedidosSiesa(rows,h);
     }
   }
   return updParsePickingAntiguo(wb);
@@ -4744,8 +4745,11 @@ function updParsePedidosSiesa(rows,hdrIdx){
   var cPend=updCol(map,["Cant. pendiente"]);
   var cFecha=updCol(map,["Fecha docto"]);
   var cDocto=updCol(map,["Nro documento"]);
-  if(cItemRes===-1||cFecha===-1||cDocto===-1||cCons===-1||cPend===-1)
-    throw new Error("Faltan columnas obligatorias (Item resumen, Fecha docto, Nro documento, Cant. consumida, Cant. pendiente).");
+  var cBodEnt=updCol(map,["Bodega entrada"]);
+  if(cItemRes===-1||cFecha===-1||(cDocto===-1&&cBodEnt===-1)||cCons===-1||cPend===-1)
+    throw new Error("Faltan columnas obligatorias (Item resumen, Fecha docto, Nro documento o Bodega entrada, Cant. consumida, Cant. pendiente).");
+  // PDV desde "Bodega entrada" cuando el archivo no trae "Nro documento": PV108 -> "108", CDP97 -> "097"
+  var pdvDeBodega=function(v){ var m=String(v==null?"":v).match(/(\d+)/); return m?m[1].padStart(3,"0"):""; };
   var descPorRef=updEnviosDescPorRef();
   var num=function(v){ return updIsNum(v)?v:(parseFloat(v)||0); };
   var ENVIOS=[];
@@ -4754,14 +4758,15 @@ function updParsePedidosSiesa(rows,hdrIdx){
     // solo pedidos cerrados: se excluyen anulados y los que siguen en proceso (Comprometida, Aprobada, Elaboración)
     if(cEstado!==-1&&updNorm(r[cEstado])!=="cumplida") continue;
     var fecha=updParseDate(r[cFecha]);
-    var docto=r[cDocto]==null?"":String(r[cDocto]).trim();
+    var docto=(cDocto===-1||r[cDocto]==null)?"":String(r[cDocto]).trim();
+    var pdv=docto?docto.split("-")[0]:(cBodEnt!==-1?pdvDeBodega(r[cBodEnt]):"");
     var ref=r[cItemRes]==null?"":String(r[cItemRes]).trim().split(/\s+/)[0];
-    if(!fecha||!docto||!ref) continue;
+    if(!fecha||!pdv||!ref) continue;
     var desc=descPorRef[ref]||((cDesc!==-1&&r[cDesc]!=null?String(r[cDesc]).trim():"")+" ("+ref+")");
     var comp=cComp!==-1?num(r[cComp]):0, cons=num(r[cCons]), pend=num(r[cPend]);
-    ENVIOS.push([docto.split("-")[0],fecha.getFullYear(),updMesNombre(fecha),updISO(fecha),ref,desc,
-      cons+pend+comp,cons,pend,comp,null,docto,null,(cUM!==-1&&r[cUM]!=null?String(r[cUM]).trim():null),
-      (cItem!==-1?r[cItem]:null),docto]);
+    ENVIOS.push([pdv,fecha.getFullYear(),updMesNombre(fecha),updISO(fecha),ref,desc,
+      cons+pend+comp,cons,pend,comp,null,docto||null,null,(cUM!==-1&&r[cUM]!=null?String(r[cUM]).trim():null),
+      (cItem!==-1?r[cItem]:null),docto||("PV"+pdv)]);
   }
   return updEnviosPatch(ENVIOS);
 }
@@ -4982,8 +4987,8 @@ var UPD_FILE_DEFS=[
    desc:"Alimenta el indicador de Porcionado (Solomo, Filete de Pollo, Cañón, Salmón).",parse:updParseProteinas},
   {key:"devoluciones",label:"Devoluciones",file:"Devoluciones.xlsx",
    desc:"Alimenta la pestaña Devoluciones.",parse:updParseDevoluciones},
-  {key:"picking",label:"Diferencia de pedidos",file:"dif pedidos.xlsx",
-   desc:"Alimenta Envíos a PDV vs Pedidos. Suma las fechas del archivo al histórico (no borra lo anterior). También acepta el antiguo dif picking.",parse:updParsePicking},
+  {key:"picking",label:"Diferencia de picking",file:"dif picking.xlsx",
+   desc:"Alimenta Envíos a PDV vs Pedidos. Suma las fechas del archivo al histórico (no borra lo anterior).",parse:updParsePicking},
   {key:"ensambles",label:"Ensambles producción",file:"Ensambles producción.xlsx",
    desc:"Alimenta Comparativo Ensambles y Escenarios de Ahorro (Porcionado).",parse:updParseEnsambles},
   {key:"estandar",label:"Estándar de proteínas",file:"Estandar de proteinas.xlsx",
@@ -5264,7 +5269,7 @@ var PROD_MATCH_RE = {
   bdop: /^balances de componentes por op/,
   proteinas: /^datos de proteinas/,
   devoluciones: /^devoluciones/,
-  picking: /^dif pedidos/,
+  picking: /^dif picking/, // al conectar la carpeta se lee "dif picking.xlsx", no "dif pedidos.xlsx"
   ensambles: /^ensambles produccion/,
   estandar: /^estandar de proteinas/,
   escenario: /^plantilla escenario/,
