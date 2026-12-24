@@ -358,10 +358,15 @@ main{padding:2rem;max-width:1700px;margin:0 auto;}
 </div>
 <div class="tot-grid" id="v-cmp-kpis"></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;">
-<div><div style="font-weight:700;font-size:.85rem;color:var(--wine-dark);margin-bottom:.4rem;">% de faltantes por tipo de referencia</div>
-<div style="height:280px;position:relative;"><canvas id="v-cmp-tipo"></canvas></div></div>
-<div><div style="font-weight:700;font-size:.85rem;color:var(--wine-dark);margin-bottom:.4rem;">Referencias con faltantes: <span id="v-cmp-refs-lbl"></span></div>
-<div id="v-cmp-refs" style="max-height:330px;overflow:auto;border-radius:10px;"></div></div>
+<div><div style="font-weight:700;font-size:.85rem;color:var(--wine-dark);margin-bottom:.4rem;">Pedidos mes a mes: completos, faltantes parciales y faltantes</div>
+<div style="font-size:.7rem;color:var(--text-muted);margin-bottom:.6rem;">Cantidad de pedidos (líneas). Van en dos gráficas porque los completos son muchísimos más y no dejarían ver los faltantes.</div>
+<div style="font-size:.72rem;font-weight:700;color:#15803D;">Completos</div>
+<div style="height:140px;position:relative;margin-bottom:.6rem;"><canvas id="v-mes-comp"></canvas></div>
+<div style="font-size:.72rem;font-weight:700;color:#B91C1C;">Faltantes parciales y faltantes</div>
+<div style="height:220px;position:relative;"><canvas id="v-mes-falt"></canvas></div></div>
+<div><div style="font-weight:700;font-size:.85rem;color:var(--wine-dark);margin-bottom:.4rem;">Estado de los pedidos por referencia: <span id="v-estado-lbl"></span></div>
+<div style="font-size:.7rem;color:var(--text-muted);margin-bottom:.4rem;">Cada pedido es una línea (PDV + fecha + referencia). Completo: se envió todo. Faltante parcial: se envió una parte. Faltante: no se envió nada. Esta tabla sí usa los filtros de Año, Mes y Semana.</div>
+<div id="v-estado" style="max-height:400px;overflow:auto;border-radius:10px;"></div></div>
 </div>
 </div>
 <div style="display:flex;align-items:center;margin-bottom:1.25rem;"><div style="font-family:Segoe UI,Arial,sans-serif;font-size:1.3rem;font-weight:600;color:var(--wine-dark);display:flex;align-items:center;gap:.6rem;"><span style="display:inline-block;width:4px;height:22px;background:linear-gradient(180deg,var(--wine),var(--wine-light));border-radius:99px;"></span>Cumplimiento por Tipo de Referencia</div></div><div style="font-size:.72rem;color:var(--text-muted);margin-bottom:1.1rem;">Materia Prima (MP), Producto Terminado (PT), Aseo y Químicos (AC), Material de Empaque (EE) e Insumos (Papelería/Menaje/Botiquín: PP, MJ, GM). Usa el resto de filtros activos, independiente del filtro Tipo.</div><div style="overflow-x:auto;margin-bottom:2rem;" id="v-table-tipo"></div><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-bottom:1.25rem;"><div style="font-family:Segoe UI,Arial,sans-serif;font-size:1.3rem;font-weight:600;color:var(--wine-dark);display:flex;align-items:center;gap:.6rem;"><span style="display:inline-block;width:4px;height:22px;background:linear-gradient(180deg,var(--wine),var(--wine-light));border-radius:99px;"></span>Cumplimiento por Punto de Venta (peor a mejor)</div><div style="display:flex;align-items:center;gap:.5rem;"><span class="filter-label" style="margin:0;">Tipo</span><div class="v-ms" id="v-tipo-quick-ms" style="position:relative;display:inline-block;"><button type="button" class="filter-select v-ms-btn" onclick="vMsToggle('v-tipo-quick')" style="cursor:pointer;text-align:left;min-width:150px;">Todos</button><div class="v-ms-panel" id="v-tipo-quick-panel" style="display:none;position:absolute;top:105%;left:0;z-index:60;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:.5rem;max-height:260px;overflow-y:auto;min-width:220px;"></div></div></div></div><div style="font-size:.72rem;color:var(--text-muted);background:var(--wine-pale);border-radius:8px;padding:.5rem .75rem;margin-bottom:1.25rem;">Nota: <strong>Tocineta X 600 g x 20 und (PT0035)</strong> y <strong>Tocineta X 1000 g (PT0150)</strong> se unen en una sola l&iacute;nea (mismo PDV y mismo d&iacute;a) en toda esta pesta&ntilde;a &mdash; se suman sus cantidades pedidas y recibidas, y el pendiente real se calcula sobre esa suma. Solo cuenta como incumplida si, combinando ambas, de verdad falt&oacute; producto ese d&iacute;a.</div><div style="overflow-x:auto;margin-bottom:2rem;" id="v-table-pdv"></div><div style="display:flex;align-items:center;margin-bottom:1.25rem;"><div style="font-family:Segoe UI,Arial,sans-serif;font-size:1.3rem;font-weight:600;color:var(--wine-dark);display:flex;align-items:center;gap:.6rem;"><span style="display:inline-block;width:4px;height:22px;background:linear-gradient(180deg,var(--wine),var(--wine-light));border-radius:99px;"></span>Productos con más incumplimiento</div></div><div style="overflow-x:auto;margin-bottom:2rem;" id="v-table-prod"></div><div style="display:flex;align-items:center;margin-bottom:1.25rem;"><div style="font-family:Segoe UI,Arial,sans-serif;font-size:1.3rem;font-weight:600;color:var(--wine-dark);display:flex;align-items:center;gap:.6rem;"><span style="display:inline-block;width:4px;height:22px;background:linear-gradient(180deg,var(--wine),var(--wine-light));border-radius:99px;"></span>Ranking de Cumplimiento (peor a mejor)</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem;"><div><div style="font-weight:700;font-size:.85rem;color:var(--wine-dark);margin-bottom:.6rem;">Puntos de Venta</div><div id="v-rank-pdv"></div></div><div><div style="font-weight:700;font-size:.85rem;color:var(--wine-dark);margin-bottom:.6rem;">Referencias</div><div id="v-rank-ref"></div></div></div><div style="display:flex;align-items:center;margin-bottom:1.25rem;"><div style="font-family:Segoe UI,Arial,sans-serif;font-size:1.3rem;font-weight:600;color:var(--wine-dark);display:flex;align-items:center;gap:.6rem;"><span style="display:inline-block;width:4px;height:22px;background:linear-gradient(180deg,var(--wine),var(--wine-light));border-radius:99px;"></span>Detalle (tal cual el Excel)</div></div><div style="overflow-x:auto;" id="v-detail-container"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:2.5rem;"><div style="background:#fff;border-radius:14px;box-shadow:var(--shadow-sm);padding:1.25rem;"><div style="font-family:Segoe UI,Arial,sans-serif;font-size:1rem;font-weight:600;color:var(--wine-dark);margin-bottom:.75rem;">Top 12 PDV — % Incumplimiento de líneas</div><div id="v-chart-pdv"></div></div><div style="background:#fff;border-radius:14px;box-shadow:var(--shadow-sm);padding:1.25rem;"><div style="font-family:Segoe UI,Arial,sans-serif;font-size:1rem;font-weight:600;color:var(--wine-dark);margin-bottom:.75rem;">Evolución mensual — % Cumplimiento líneas vs cantidad</div><div id="v-chart-trend"></div></div></div></main></div>
@@ -2607,11 +2612,14 @@ var PROT_COLORS=["#7A1A2E","#B7A254","#2563EB","#16A34A"];
 var ESTANDAR_DATA_DEFAULT={"Solomo":{antiguo:70,nuevo:80,linea:null},"Cañón":{antiguo:110,nuevo:120,linea:150},"Filete de Pollo":{antiguo:110,nuevo:125,linea:150},"Salmón":{antiguo:110,nuevo:120,linea:null}};
 var ESTANDAR_DATA=ESTANDAR_DATA_DEFAULT;
 (function(){try{var raw=updStoreGet("updOverride_ESTANDAR_DATA");if(raw)ESTANDAR_DATA=JSON.parse(raw);}catch(e){console.warn("No se pudo aplicar override de ESTANDAR_DATA",e);}})();
-// Promedio histórico de %RINDE FILETE por proteína, ponderado por peso, sobre TODOS los registros de "DATOS DE PROTEINAS 2025..xlsx" (sin filtrar por período)
-// Promedio histórico global = promedio aritmético SIMPLE de %Rinde Filete por proteína (todas las filas, sin ponderar por kilos)
+// Promedio de %Rinde Filete por proteína en los ÚLTIMOS 12 MESES, contados hacia atrás desde la fecha del último registro
+// de PORC_DATA. Promedio aritmético SIMPLE (sin ponderar por kilos); no depende de los filtros de la hoja.
 var APROV_HIST_DATA=(function(){
   var byProt={};
+  var ultima=PORC_DATA.reduce(function(m,d){return d[2]&&d[2]>m?d[2]:m;},"");
+  var corte=ultima?(Number(ultima.slice(0,4))-1)+ultima.slice(4):"";
   PORC_DATA.forEach(function(d){
+    if(!d[2]||d[2]<=corte)return;
     var pr=d[3];
     if(!byProt[pr])byProt[pr]={sum:0,n:0};
     byProt[pr].sum+=d[7];
@@ -3015,7 +3023,7 @@ function pPersonProteinPivot(rows){
 // Dos reglas de color INDEPENDIENTES (cada valor de la celda se evalúa por su cuenta):
 // - Kilos/turno: verde si ≥ Estándar Antiguo de esa proteína (llegar al Nuevo también cumple, por ser más alto
 //   que el Antiguo, así que basta comparar contra el Antiguo); rojo solo si está por debajo de AMBOS.
-// - % Aprovechamiento: verde si ≥ Promedio Histórico Global de esa proteína (APROV_HIST_DATA); rojo si está por debajo.
+// - % Aprovechamiento: verde si ≥ promedio de los últimos 12 meses de esa proteína (APROV_HIST_DATA); rojo si está por debajo.
 function pKgOk(pr,kgVal){
   var s=ESTANDAR_DATA[pr];
   if(!s||s.antiguo==null||kgVal==null)return false;
@@ -3036,7 +3044,7 @@ function pRenderHistAprovCard(){
     h+='<div style="flex:1 1 150px;background:var(--wine-pale);border-radius:10px;padding:.6rem .9rem;">';
     h+='<div style="font-size:.65rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--wine-dark);">'+pr+'</div>';
     h+='<div style="font-size:1.15rem;font-weight:800;color:var(--wine-dark);">'+(v!=null?pcp(v):"N/A")+'</div>';
-    h+='<div style="font-size:.65rem;color:var(--text-muted);">Prom. histórico de aprovechamiento</div>';
+    h+='<div style="font-size:.65rem;color:var(--text-muted);">Prom. aprovechamiento últimos 12 meses</div>';
     h+='</div>';
   });
   h+='</div>';
@@ -3862,6 +3870,7 @@ function vSortClick(tableId,colIdx){
   if(st&&st.col===colIdx){ st.dir=-st.dir; } else { V_SORT[tableId]={col:colIdx,dir:1}; }
   var r=vRows();
   if(tableId==="v-table-tipo") vTableTipo();
+  else if(tableId==="v-estado") vTableEstado(r);
   else if(tableId==="v-table-pdv") vTablePdv(r);
   else if(tableId==="v-rank-pdv") vRankPdv(r);
   else if(tableId==="v-rank-ref") vRankRef(r);
@@ -4259,8 +4268,8 @@ function vCompararMeses(){
   if(!elA) return;
   if(!ms.length){
     document.getElementById("v-cmp-kpis").innerHTML='<div style="color:var(--text-muted);font-size:.82rem;">Sin datos para los filtros seleccionados</div>';
-    elA.innerHTML=elB.innerHTML=""; document.getElementById("v-cmp-refs").innerHTML="";
-    ["v-cmp-trend","v-cmp-tipo"].forEach(function(id){vCmpChart(id,{type:"bar",data:{labels:[],datasets:[]}});});
+    elA.innerHTML=elB.innerHTML="";
+    ["v-cmp-trend","v-mes-comp","v-mes-falt"].forEach(function(id){vCmpChart(id,{type:"bar",data:{labels:[],datasets:[]}});});
     return;
   }
   if(!V_CMP.a||ms.indexOf(V_CMP.a)<0) V_CMP.a=ms[ms.length-1];
@@ -4270,7 +4279,7 @@ function vCompararMeses(){
   var A=V_CMP.a,B=V_CMP.b;
   var pctF=function(arr){var g=vagg(arr||[]); return g.n?g.incumpl/g.n*100:null;};
 
-  // 1) % de faltantes de todos los meses (el "Comparar" de abajo no la afecta: solo aplica a tarjetas, tipos y referencias)
+  // 1) % de faltantes de todos los meses (el "Comparar" de abajo no la afecta: solo aplica a las tarjetas)
   var msG=ms;
   var vals=msG.map(function(m){return pctF(byM[m]);});
   vCmpChart("v-cmp-trend",{type:"line",data:{labels:msG.map(vMesLbl),datasets:[{label:"% líneas con faltante",data:vals.map(function(v){return v==null?null:+v.toFixed(1);}),
@@ -4287,39 +4296,61 @@ function vCompararMeses(){
     card("#B7A254","Faltantes "+vMesLbl(B),pB.toFixed(1)+"%",vcn(gB.incumpl)+" de "+vcn(gB.n)+" líneas")+
     card(dif>0?"#DC2626":"#16A34A","Diferencia",(dif>0?"▲ +":dif<0?"▼ −":"")+Math.abs(dif).toFixed(1)+" pts",dif>0?vMesLbl(A)+" tuvo más faltantes que "+vMesLbl(B):dif<0?vMesLbl(A)+" tuvo menos faltantes que "+vMesLbl(B):"igual");
 
-  // 3) Por tipo de referencia, A vs B
-  var tipos=V_TIPOS.filter(function(t){return (byM[A]||[]).concat(byM[B]||[]).some(function(d){return vTipoRef(d[4])===t;});});
-  var porTipo=function(m,t){return pctF((byM[m]||[]).filter(function(d){return vTipoRef(d[4])===t;}));};
-  vCmpChart("v-cmp-tipo",{type:"bar",data:{labels:tipos,datasets:[
-    {label:vMesLbl(A),data:tipos.map(function(t){var v=porTipo(A,t);return v==null?null:+v.toFixed(1);}),backgroundColor:"#7A1A2E",borderRadius:4},
-    {label:vMesLbl(B),data:tipos.map(function(t){var v=porTipo(B,t);return v==null?null:+v.toFixed(1);}),backgroundColor:"#B7A254",borderRadius:4}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom"},tooltip:{callbacks:{label:function(c){return c.dataset.label+": "+c.raw+"%";}}}},
-      scales:{y:{beginAtZero:true,ticks:{callback:function(v){return v+"%";}}},x:{grid:{display:false}}}}});
+  // 3) Mes a mes: completos / faltantes parciales / faltantes (cantidad de líneas)
+  var est=ms.map(function(m){var o={n:0,comp:0,parc:0,falt:0};byM[m].forEach(function(d){o.n++;o[vEstadoPedido(d)]++;});return o;});
+  var serie=function(k,label,color){return {label:label,data:est.map(function(o){return o[k];}),backgroundColor:color,borderRadius:3};};
+  var valores={id:"vValores",afterDatasetsDraw:function(ch){
+    var c=ch.ctx; c.save(); c.font="600 10px Segoe UI,Arial,sans-serif"; c.textAlign="center"; c.textBaseline="bottom";
+    ch.data.datasets.forEach(function(ds,di){
+      if(!ch.isDatasetVisible(di)) return;
+      c.fillStyle=ds.backgroundColor;
+      ch.getDatasetMeta(di).data.forEach(function(b,x){c.fillText(vcn(ds.data[x]),b.x,b.y-2);});
+    });
+    c.restore();
+  }};
+  var barras=function(id,series,leyenda){
+    vCmpChart(id,{type:"bar",data:{labels:ms.map(function(m){var p=m.split("-");return [V_MESES_CORTOS[+p[1]],p[0]];}),datasets:series},plugins:[valores],
+      options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},plugins:{legend:{display:leyenda,position:"bottom"},
+        tooltip:{callbacks:{title:function(it){return vMesLbl(ms[it[0].dataIndex]);},label:function(c){var n=est[c.dataIndex].n;return c.dataset.label+": "+vcn(c.raw)+" de "+vcn(n)+" ("+(c.raw/n*100).toFixed(1)+"%)";}}}},
+        scales:{y:{beginAtZero:true,ticks:{precision:0,maxTicksLimit:5,callback:function(v){return vcn(v);}}},x:{grid:{display:false}}}}});
+  };
+  barras("v-mes-comp",[serie("comp","Completos","#15803D")],false);
+  barras("v-mes-falt",[serie("parc","Faltantes parciales","#D97706"),serie("falt","Faltantes","#B91C1C")],true);
+}
 
-  // 4) Referencias: líneas con faltante en A vs B
+// Estado de cada línea de pedido: completo (sin pendientes), parcial (se envió una parte) o faltante (no se envió nada).
+function vEstadoPedido(d){ return !vIsIncumplida(d)?"comp":(Number(d[7])>0?"parc":"falt"); }
+// Tabla por referencia con los filtros de la hoja (incluidos Año, Mes y Semana)
+function vTableEstado(rows){
   var refs={};
-  [[A,"a"],[B,"b"]].forEach(function(p){(byM[p[0]]||[]).forEach(function(d){
-    var k=d[4]+"||"+d[5]; var o=refs[k]=refs[k]||{ref:d[4],desc:d[5],a:0,b:0,na:0,nb:0};
-    o["n"+p[1]]++; if(vIsIncumplida(d)) o[p[1]]++;
-  });});
-  var lista=Object.values(refs).filter(function(o){return o.a||o.b;}).sort(function(x,y){return (y.a-y.b)-(x.a-x.b)||y.a-x.a;});
-  document.getElementById("v-cmp-refs-lbl").textContent=vMesLbl(A)+" vs "+vMesLbl(B)+" ("+lista.length+")";
-  var th='position:sticky;top:0;background:rgba(122,26,46,0.9);color:#fff;font-size:.62rem;font-weight:700;text-transform:uppercase;padding:7px 9px;white-space:nowrap;';
-  var h='<table style="width:100%;border-collapse:collapse;background:#fff;font-size:.76rem;"><thead><tr>'
-    +'<th style="'+th+'text-align:left">Referencia</th><th style="'+th+'text-align:left">Descripción</th>'
-    +'<th style="'+th+'text-align:center">'+vMesLbl(A)+'</th><th style="'+th+'text-align:center">'+vMesLbl(B)+'</th><th style="'+th+'text-align:center">Dif.</th></tr></thead><tbody>';
-  if(!lista.length) h+='<tr><td colspan="5" style="padding:.8rem;text-align:center;color:var(--text-muted);">Sin faltantes en ninguno de los dos meses</td></tr>';
-  lista.forEach(function(o,i){
-    var bg=i%2?"#FBF7F3":"#fff", df=o.a-o.b;
-    var celda=function(n,tot){return n?'<strong>'+vcn(n)+'</strong> <span style="color:var(--text-muted);font-size:.68rem;">('+(tot?(n/tot*100).toFixed(0):0)+'%)</span>':'<span style="color:var(--text-light)">0</span>';};
-    h+='<tr><td style="padding:6px 9px;border-bottom:1px solid rgba(0,0,0,.05);background:'+bg+';white-space:nowrap;">'+o.ref+'</td>'
-      +'<td style="padding:6px 9px;border-bottom:1px solid rgba(0,0,0,.05);background:'+bg+';">'+o.desc+'</td>'
-      +'<td style="padding:6px 9px;border-bottom:1px solid rgba(0,0,0,.05);background:'+bg+';text-align:center;">'+celda(o.a,o.na)+'</td>'
-      +'<td style="padding:6px 9px;border-bottom:1px solid rgba(0,0,0,.05);background:'+bg+';text-align:center;">'+celda(o.b,o.nb)+'</td>'
-      +'<td style="padding:6px 9px;border-bottom:1px solid rgba(0,0,0,.05);background:'+bg+';text-align:center;font-weight:700;color:'+(df>0?"#DC2626":df<0?"#16A34A":"var(--text-muted)")+';">'+(df>0?"+":"")+df+'</td></tr>';
+  rows.forEach(function(d){
+    var k=vRefKeyDesc(d), o=refs[k]=refs[k]||{ref:d[4],desc:d[5],n:0,comp:0,parc:0,falt:0}, e=vEstadoPedido(d);
+    o.n++; o[e]++;
   });
-  h+='</tbody></table>';
-  document.getElementById("v-cmp-refs").innerHTML=h;
+  var lista=Object.values(refs).sort(function(x,y){return (y.falt+y.parc)-(x.falt+x.parc)||y.falt-x.falt||y.n-x.n;});
+  lista=vSortRows("v-estado",lista,[
+    function(o){return o.ref;},function(o){return o.desc;},function(o){return o.n;},
+    function(o){return o.comp;},function(o){return o.parc;},function(o){return o.falt;}
+  ]);
+  var a=elVA.value,m=elVM.value,sem=Array.from(V_MS_STATE["v-sem"].selected);
+  document.getElementById("v-estado-lbl").textContent=((m?VMES_L[m]:"")+(a?" "+a:"")).trim()||"todo el período";
+  if(sem.length) document.getElementById("v-estado-lbl").textContent+=" · semana "+sem.join(", ");
+  var h='<table style="width:100%;border-collapse:collapse;background:#fff;font-size:.76rem;"><thead><tr>';
+  ["Referencia","Descripción","Pedidos","Completos","Faltantes parciales","Faltantes"].forEach(function(c,i){
+    h+=vSortTh("v-estado",i,c,i<2?"left":"center","position:sticky;top:0;background:#8E3C4D;padding:7px 9px;font-size:.62rem;white-space:normal;");
+  });
+  h+='</tr></thead><tbody>';
+  if(!lista.length) h+='<tr><td colspan="6" style="padding:.8rem;text-align:center;color:var(--text-muted);">Sin pedidos para los filtros seleccionados</td></tr>';
+  var fila=function(o,bg){
+    var td='padding:6px 9px;border-bottom:1px solid rgba(0,0,0,.05);background:'+bg+';';
+    var celda=function(n,color){
+      return '<td style="'+td+'text-align:center;white-space:nowrap;">'+(n?'<strong style="color:'+color+'">'+vcn(n)+'</strong> <span style="color:var(--text-muted);font-size:.68rem;">('+(n/o.n*100).toFixed(1)+'%)</span>':'<span style="color:var(--text-light)">0</span>')+'</td>';
+    };
+    return '<tr>'+'<td style="'+td+'white-space:nowrap;">'+o.ref+'</td><td style="'+td+'">'+o.desc+'</td>'
+      +'<td style="'+td+'text-align:center;">'+vcn(o.n)+'</td>'+celda(o.comp,"#15803D")+celda(o.parc,"#B45309")+celda(o.falt,"#B91C1C")+'</tr>';
+  };
+  lista.forEach(function(o,i){h+=fila(o,i%2?"#FBF7F3":"#fff");});
+  document.getElementById("v-estado").innerHTML=h+'</tbody></table>';
 }
 document.getElementById("v-cmp-a").addEventListener("change",function(){V_CMP.a=this.value;vCompararMeses();});
 document.getElementById("v-cmp-b").addEventListener("change",function(){V_CMP.b=this.value;vCompararMeses();});
@@ -4327,6 +4358,7 @@ document.getElementById("v-cmp-b").addEventListener("change",function(){V_CMP.b=
 function vApply(){
   var r=vRows();
   vCompararMeses();
+  vTableEstado(r);
   document.getElementById("v-info").textContent=vcn(r.length)+" líneas";
   vkpi(vagg(r));
   vTableTipo();
