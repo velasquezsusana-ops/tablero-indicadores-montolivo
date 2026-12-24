@@ -359,11 +359,8 @@ main{padding:2rem;max-width:1700px;margin:0 auto;}
 <div class="tot-grid" id="v-cmp-kpis"></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;">
 <div><div style="font-weight:700;font-size:.85rem;color:var(--wine-dark);margin-bottom:.4rem;">Pedidos mes a mes: completos, faltantes parciales y faltantes</div>
-<div style="font-size:.7rem;color:var(--text-muted);margin-bottom:.6rem;">Cantidad de pedidos (líneas). Van en dos gráficas porque los completos son muchísimos más y no dejarían ver los faltantes.</div>
-<div style="font-size:.72rem;font-weight:700;color:#15803D;">Completos</div>
-<div style="height:140px;position:relative;margin-bottom:.6rem;"><canvas id="v-mes-comp"></canvas></div>
-<div style="font-size:.72rem;font-weight:700;color:#B91C1C;">Faltantes parciales y faltantes</div>
-<div style="height:220px;position:relative;"><canvas id="v-mes-falt"></canvas></div></div>
+<div style="font-size:.7rem;color:var(--text-muted);margin-bottom:.6rem;">Cantidad de pedidos (líneas). La altura de las barras está ajustada para que los faltantes se alcancen a ver junto a los completos: guíate por el número de cada barra.</div>
+<div style="height:400px;position:relative;"><canvas id="v-mes-estado"></canvas></div></div>
 <div><div style="font-weight:700;font-size:.85rem;color:var(--wine-dark);margin-bottom:.4rem;">Estado de los pedidos por referencia: <span id="v-estado-lbl"></span></div>
 <div style="font-size:.7rem;color:var(--text-muted);margin-bottom:.4rem;">Cada pedido es una línea (PDV + fecha + referencia). Completo: se envió todo. Faltante parcial: se envió una parte. Faltante: no se envió nada. Esta tabla sí usa los filtros de Año, Mes y Semana.</div>
 <div id="v-estado" style="max-height:400px;overflow:auto;border-radius:10px;"></div></div>
@@ -4269,7 +4266,7 @@ function vCompararMeses(){
   if(!ms.length){
     document.getElementById("v-cmp-kpis").innerHTML='<div style="color:var(--text-muted);font-size:.82rem;">Sin datos para los filtros seleccionados</div>';
     elA.innerHTML=elB.innerHTML="";
-    ["v-cmp-trend","v-mes-comp","v-mes-falt"].forEach(function(id){vCmpChart(id,{type:"bar",data:{labels:[],datasets:[]}});});
+    ["v-cmp-trend","v-mes-estado"].forEach(function(id){vCmpChart(id,{type:"bar",data:{labels:[],datasets:[]}});});
     return;
   }
   if(!V_CMP.a||ms.indexOf(V_CMP.a)<0) V_CMP.a=ms[ms.length-1];
@@ -4298,24 +4295,22 @@ function vCompararMeses(){
 
   // 3) Mes a mes: completos / faltantes parciales / faltantes (cantidad de líneas)
   var est=ms.map(function(m){var o={n:0,comp:0,parc:0,falt:0};byM[m].forEach(function(d){o.n++;o[vEstadoPedido(d)]++;});return o;});
-  var serie=function(k,label,color){return {label:label,data:est.map(function(o){return o[k];}),backgroundColor:color,borderRadius:3};};
+  // Altura = raíz cuadrada de la cantidad (los completos son ~40 veces los faltantes); las etiquetas y el tooltip usan "reales".
+  var serie=function(k,label,color){return {label:label,data:est.map(function(o){return Math.sqrt(o[k]);}),reales:est.map(function(o){return o[k];}),backgroundColor:color,borderRadius:3};};
   var valores={id:"vValores",afterDatasetsDraw:function(ch){
     var c=ch.ctx; c.save(); c.font="600 10px Segoe UI,Arial,sans-serif"; c.textAlign="center"; c.textBaseline="bottom";
     ch.data.datasets.forEach(function(ds,di){
       if(!ch.isDatasetVisible(di)) return;
       c.fillStyle=ds.backgroundColor;
-      ch.getDatasetMeta(di).data.forEach(function(b,x){c.fillText(vcn(ds.data[x]),b.x,b.y-2);});
+      ch.getDatasetMeta(di).data.forEach(function(b,x){c.fillText(vcn(ds.reales[x]),b.x,b.y-2);});
     });
     c.restore();
   }};
-  var barras=function(id,series,leyenda){
-    vCmpChart(id,{type:"bar",data:{labels:ms.map(function(m){var p=m.split("-");return [V_MESES_CORTOS[+p[1]],p[0]];}),datasets:series},plugins:[valores],
-      options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},plugins:{legend:{display:leyenda,position:"bottom"},
-        tooltip:{callbacks:{title:function(it){return vMesLbl(ms[it[0].dataIndex]);},label:function(c){var n=est[c.dataIndex].n;return c.dataset.label+": "+vcn(c.raw)+" de "+vcn(n)+" ("+(c.raw/n*100).toFixed(1)+"%)";}}}},
-        scales:{y:{beginAtZero:true,ticks:{precision:0,maxTicksLimit:5,callback:function(v){return vcn(v);}}},x:{grid:{display:false}}}}});
-  };
-  barras("v-mes-comp",[serie("comp","Completos","#15803D")],false);
-  barras("v-mes-falt",[serie("parc","Faltantes parciales","#D97706"),serie("falt","Faltantes","#B91C1C")],true);
+  vCmpChart("v-mes-estado",{type:"bar",data:{labels:ms.map(function(m){var p=m.split("-");return [V_MESES_CORTOS[+p[1]],p[0]];}),
+    datasets:[serie("comp","Completos","#15803D"),serie("parc","Faltantes parciales","#D97706"),serie("falt","Faltantes","#B91C1C")]},plugins:[valores],
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},plugins:{legend:{position:"bottom"},
+      tooltip:{callbacks:{title:function(it){return vMesLbl(ms[it[0].dataIndex]);},label:function(c){var n=est[c.dataIndex].n,v=c.dataset.reales[c.dataIndex];return c.dataset.label+": "+vcn(v)+" de "+vcn(n)+" ("+(v/n*100).toFixed(1)+"%)";}}}},
+      scales:{y:{beginAtZero:true,display:false},x:{grid:{display:false}}}}});
 }
 
 // Estado de cada línea de pedido: completo (sin pendientes), parcial (se envió una parte) o faltante (no se envió nada).
